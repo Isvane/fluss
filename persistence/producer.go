@@ -1,16 +1,28 @@
 package persistence
 
 import (
+	_ "embed"
 	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/IBM/sarama"
 )
 
-var knownKeys = []string{"pikachu", "charizard", "bulbasaur", "squirtle"}
+//go:embed pokemon_names.txt
+var rawPokemonNames string
+
+var knownKeys = func() map[string]struct{} {
+	lines := strings.Fields(rawPokemonNames)
+	m := make(map[string]struct{}, len(lines))
+	for _, name := range lines {
+		m[name] = struct{}{}
+	}
+	return m
+}()
 
 func NewProducer(broker string, wg *sync.WaitGroup) (sarama.AsyncProducer, error) {
 	config := sarama.NewConfig()
@@ -63,10 +75,13 @@ func BuildMessage(topic, hostname, input string) *sarama.ProducerMessage {
 }
 
 func extractKey(input string) sarama.Encoder {
-	lower := strings.ToLower(input)
-	for _, key := range knownKeys {
-		if strings.Contains(lower, key) {
-			return sarama.StringEncoder(key)
+	tokens := strings.FieldsFunc(strings.ToLower(input), func(r rune) bool {
+		return !(unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-')
+	})
+
+	for _, token := range tokens {
+		if _, ok := knownKeys[token]; ok {
+			return sarama.StringEncoder(token)
 		}
 	}
 	return nil
