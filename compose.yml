@@ -21,7 +21,7 @@ services:
       start_period: 15s
 
   postgres:
-    image: postgres:alpine
+    image: postgres:18
     container_name: postgres
     ports:
       - "5432:5432"
