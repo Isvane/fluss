@@ -1,11 +1,14 @@
 package internal
 
-import "os"
+import (
+	"os"
+	"strings"
+)
 
 type Config struct {
 	DatabaseURL   string
 	Broker        string
-	Topic         string
+	Topics        []string
 	ConsumerGroup string
 	Hostname      string
 }
@@ -16,10 +19,21 @@ func Load() Config {
 		hostname = "unknown-host"
 	}
 
+	topicsEnv := getEnv("KAFKA_TOPICS", "Pokemon")
+	parts := strings.Split(topicsEnv, ",")
+
+	var topics []string
+	for _, part := range parts {
+		topic := strings.TrimSpace(part)
+		if topic != "" {
+			topics = append(topics, topic)
+		}
+	}
+
 	return Config{
 		DatabaseURL:   getEnv("DATABASE_URL", "postgres://fluss:fluss_secret@postgres:5432/pokemon_db?sslmode=disable"),
 		Broker:        getEnv("BROKER", "kafka:9092"),
-		Topic:         getEnv("KAFKA_TOPIC", "Pokemon"),
+		Topics:        topics,
 		ConsumerGroup: getEnv("CONSUMER_GROUP", "pokemon-fans"),
 		Hostname:      hostname,
 	}

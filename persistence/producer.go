@@ -15,8 +15,13 @@ import (
 //go:embed pokemon_names.txt
 var rawPokemonNames string
 
+//go:embed digimon_names.txt
+var rawDigimonNames string
+
+var keyList = rawPokemonNames + rawDigimonNames
+
 var knownKeys = func() map[string]struct{} {
-	lines := strings.Fields(rawPokemonNames)
+	lines := strings.Fields(keyList)
 	m := make(map[string]struct{}, len(lines))
 	for _, name := range lines {
 		m[name] = struct{}{}

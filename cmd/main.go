@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"slices"
+	"strings"
 	"sync"
 	"syscall"
 
@@ -30,8 +32,10 @@ func main() {
 
 	slog.Info("Configured to connect to Kafka", slog.String("broker", cfg.Broker))
 
-	if err := persistence.EnsureTopic(cfg.Broker, cfg.Topic, 3, 1); err != nil {
-		slog.Error("Error creating topic", slog.Any("error", err))
+	for _, topic := range cfg.Topics {
+		if err := persistence.EnsureTopic(cfg.Broker, topic, 3, 1); err != nil {
+			slog.Error("Error creating topic", slog.Any("error", err))
+		}
 	}
 
 	wg := &sync.WaitGroup{}
@@ -42,7 +46,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	consumerGroup, err := persistence.StartConsumer(ctx, cfg.Broker, cfg.ConsumerGroup, []string{cfg.Topic}, store, wg)
+	consumerGroup, err := persistence.StartConsumer(ctx, cfg.Broker, cfg.ConsumerGroup, cfg.Topics, store, wg)
 	if err != nil {
 		slog.Error("Consumer error", slog.Any("error", err))
 		os.Exit(1)
@@ -54,7 +58,7 @@ func main() {
 	sigchan := make(chan os.Signal, 1)
 	signal.Notify(sigchan, syscall.SIGINT, syscall.SIGTERM)
 
-	go readCLIInput(producer, cfg.Topic, cfg.Hostname, sigchan)
+	go readCLIInput(producer, cfg.Topics, cfg.Hostname, sigchan)
 
 	<-sigchan
 	slog.Info("Shutting down...")
@@ -64,8 +68,17 @@ func main() {
 	wg.Wait()
 }
 
-func readCLIInput(producer sarama.AsyncProducer, topic, hostname string, sigchan chan<- os.Signal) {
+func readCLIInput(producer sarama.AsyncProducer, topics []string, hostname string, sigchan chan<- os.Signal) {
+	if len(topics) == 0 {
+		slog.Error("Zero topics provided")
+		sigchan <- syscall.SIGINT
+		return
+	}
+
+	var currTopic = topics[0]
+
 	scanner := bufio.NewScanner(os.Stdin)
+	fmt.Printf("Current topic: %s\n", currTopic)
 	fmt.Println("Enter message (or type 'quit' to exit): ")
 	os.Stdout.Sync()
 
@@ -83,9 +96,24 @@ func readCLIInput(producer sarama.AsyncProducer, topic, hostname string, sigchan
 			return
 		}
 
-		msg := persistence.BuildMessage(topic, hostname, input)
+		if strings.HasPrefix(input, "/topic ") {
+			var trimmedInput = strings.TrimPrefix(input, "/topic ")
+			var cleaned = strings.TrimSpace(trimmedInput)
+
+			if slices.Contains(topics, cleaned) {
+				currTopic = cleaned
+				fmt.Printf("Switched to topic: %s", cleaned)
+				continue
+			} else {
+				slog.Error("Invalid topics")
+				fmt.Printf("%s\n", strings.Join(topics, ", "))
+				continue
+			}
+		}
+
+		msg := persistence.BuildMessage(currTopic, hostname, input)
 		producer.Input() <- msg
-		slog.Info("Pushed to channel", slog.String("msg", input))
+		slog.Info("Pushed to channel", slog.String("topic", currTopic))
 
 		fmt.Println("Enter message: ")
 		os.Stdout.Sync()

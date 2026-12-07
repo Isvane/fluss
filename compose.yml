@@ -39,6 +39,7 @@ services:
       start_period: 10s
 
   fluss-app:
+    env_file: .env
     build: .
     container_name: fluss
     environment:
