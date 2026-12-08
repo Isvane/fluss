@@ -5,6 +5,9 @@ This project builds on the concepts from my old project [starmie](https://github
 ## Quick Start
 
 ```bash
+# Copy .env
+cp .env.example .env
+
 # Launch Kafka, Postgres & Fluss Containers
 docker compose up -d
 
