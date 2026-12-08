@@ -30,6 +30,7 @@ docker attach fluss
 | --- | --- |
 | `<message>` | Publish a message to the active topic (defaults to the first topic in `KAFKA_TOPICS`) |
 | `/topic <name>` | Switch the active publishing topic to another configured topic |
+| `/list` | List all configured topics |
 | `quit` / `exit` | Trigger graceful shutdown across producer, consumer group, and Postgres pool |
 
 ---

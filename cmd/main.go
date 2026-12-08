@@ -96,6 +96,14 @@ func readCLIInput(producer sarama.AsyncProducer, topics []string, hostname strin
 			return
 		}
 
+		if input == "/list" {
+			fmt.Println("Topics list: ")
+			for id, topic := range topics {
+				fmt.Printf("%x. %s\n", id+1, topic)
+			}
+			continue
+		}
+
 		if strings.HasPrefix(input, "/topic ") {
 			var trimmedInput = strings.TrimPrefix(input, "/topic ")
 			var cleaned = strings.TrimSpace(trimmedInput)
